@@ -1,0 +1,19 @@
+# Local builds, model weights and caches
+/llama.cpp/
+/models/
+*.gguf
+/.cache/
+
+# Host-specific benchmark artifacts (may contain local paths and hardware details)
+/results/
+*.log
+/comparison*.csv
+
+# Python and editor artifacts
+__pycache__/
+*.py[cod]
+.venv/
+*.bak
+*.bak.*
+*.tmp
+.DS_Store
