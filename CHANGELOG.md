@@ -2,10 +2,10 @@
 
 ## Unreleased
 
-- Document Coffee Lake research and integration criteria for v1.3.0.
+- Record locally validated Coffee Lake research and the remaining integration and release criteria for v1.3.0.
 - Clarify Alder Lake reproduction, benchmarking and troubleshooting.
 - Ignore raw research artifacts and define a location for reviewed public datasets.
-- Add Linux CI for regression tests, syntax checks and CLI help.
+- Add Linux CI for regression tests, syntax checks and CLI help. Document the native Windows occupied-port regression.
 
 ## 1.2.0
 

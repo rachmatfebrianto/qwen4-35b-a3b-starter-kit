@@ -1,13 +1,13 @@
 # Qwen4-35B-A3B local inference starter kit
 
-This repository uses Qwen4-35B-A3B as a single-model pilot for studying local LLM inference with llama.cpp. The Python scripts build the runtime, start a local server, collect repeated performance measurements and export comparable summaries. Rachmat Febrianto writes about the work in the LLM Inference Engineering series. [Author’s website](https://rachmat.jarcode.workers.dev/)
+This repository uses Qwen4-35B-A3B as a single-model pilot for studying local LLM inference with llama.cpp. The Python scripts build the runtime, start a local server, collect repeated performance measurements and export comparable summaries. Rachmat Febrianto will publish the **LLM Inference Engineering** series on his website. [Rachmat Febrianto](https://rachmat.jarcode.workers.dev/)
 
 - [v1.2.0 — Alder Lake](https://github.com/rachmatfebrianto/qwen4-35b-a3b-starter-kit/tree/v1.2.0) is the validated CPU-only baseline.
-- v1.3.0 — Coffee Lake is in development on `feature/coffee-lake-v1.3`. The existing Coffee Lake profiles are experimental. See the [research status and release criteria](docs/coffee-lake-research.md).
+- v1.3.0 — Coffee Lake is in development on `feature/coffee-lake-v1.3`. CPU-only and CUDA hybrid inference have been validated on the local Coffee Lake research system. The public branch contains the existing starter profiles. Integration of the validated implementation and supporting evidence is pending. See the [research status and release criteria](docs/coffee-lake-research.md).
 
 ## Install and build the Alder Lake runtime
 
-Use Ubuntu or a compatible Linux environment with Python 3.10+, Git, CMake and a C/C++ compiler. The baseline machine had 32 GB of RAM. On a fast local disk, budget roughly 45 GB free for one quantization or 80 GB for both and the builds. Check the current model sizes and available space before starting. The scripts use the Python standard library.
+Linux is the supported environment for running and testing the kit. Use Ubuntu or a compatible Linux environment with Python 3.10+, Git, CMake and a C/C++ compiler. The baseline machine had 32 GB of RAM. On a fast local disk, budget roughly 45 GB free for one quantization or 80 GB for both and the builds. Check the current model sizes and available space before starting. The scripts use the Python standard library.
 
 ```bash
 sudo apt update
@@ -58,7 +58,7 @@ bash benchmark-alder-lake.sh q4
 bash benchmark-alder-lake.sh all
 ```
 
-The sweep uses 2, 4, 6, 8, 12 and 16 generation threads. Each configuration runs a warmup followed by three short and three long requests, with 128 generated tokens per measured request. The Alder Lake run recorded 333 and 1,813 prompt tokens. The matrix therefore measures 90 requests, excluding warmups. The 32K setting allocates context capacity. Actual 32K input validation is part of the Coffee Lake research.
+The sweep uses 2, 4, 6, 8, 12 and 16 generation threads. Each configuration runs a warmup followed by three short and three long requests, with 128 generated tokens per measured request. The Alder Lake run recorded 333 and 1,813 prompt tokens. The matrix therefore measures 90 requests, excluding warmups. Coffee Lake research has also exercised 32K context allocation. Validation with actual long inputs remains pending.
 
 Run on AC power with consistent power settings and minimal background activity. Monitor memory, swap and I/O with `free -h` and `vmstat 2` in another terminal. Q4_K_M can put 32 GB systems under substantial memory pressure. The runner waits 30 seconds between configurations by default. Set `COOLDOWN_SECONDS=60 bash benchmark-alder-lake.sh q2` to change the wait. Ordinary benchmark failures are logged while the matrix continues. The script exits nonzero if any benchmark or the CSV export fails.
 
@@ -100,12 +100,12 @@ Keep raw artifacts local. Use [docs/coffee-lake-research.md](docs/coffee-lake-re
 ## Development roadmap
 
 1. Keep the Alder Lake release reproducible with its pinned runtime and existing scripts.
-2. Establish a reproducible Coffee Lake CUDA build and matched CPU and hybrid baselines. Measure the effect of threads, quantization, expert caching and warmup.
-3. Validate mixed workloads, actual long inputs and output quality. Review partial static GPU expert placement after the dynamic-cache baseline is established. See the [research plan and release criteria](docs/coffee-lake-research.md).
+2. Complete the static and dynamic expert placement benchmarks, final mixed-workload validation, actual long-context testing and output quality evaluation.
+3. Integrate the validated Coffee Lake implementation and reviewed evidence, then verify that a clean Linux checkout can reproduce the release candidate. See the [research plan and release criteria](docs/coffee-lake-research.md).
 
 ## Regression checks
 
-Run on Linux without building llama.cpp or loading a model.
+Run on Linux without building llama.cpp or loading a model. GitHub Actions runs the regression suite on Ubuntu with Python 3.10 and 3.12. On native Windows, the existing `test_active_listener_is_rejected` regression failed because the `SO_REUSEADDR` probe could reuse an occupied listener port. The test passed on Linux.
 
 ```bash
 python3 -m unittest -v test_kit.py
