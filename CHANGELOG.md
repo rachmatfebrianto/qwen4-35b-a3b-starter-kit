@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Document Coffee Lake research and integration criteria for v1.3.0.
+- Clarify Alder Lake reproduction, benchmarking and troubleshooting.
+- Ignore raw research artifacts and define a location for reviewed public datasets.
+- Add Linux CI for regression tests, syntax checks and CLI help.
+
 ## 1.2.0
 
 - Package the v1.1 port-lifecycle implementation and comparison utility together.

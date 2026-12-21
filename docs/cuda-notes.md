@@ -1,10 +1,17 @@
 # Coffee Lake CUDA build notes
 
-The original laptop reported RTX 2070 (8 GiB VRAM), CUDA toolkit 12.4 and GCC 13 as the CUDA host compiler. The driver-reported CUDA version is not the same as the installed toolkit version. The initial CPU build succeeded; CUDA compilation then failed inside `internal-ops.cu` with undefined `__builtin_ia32_ldtilecfg` and `__builtin_ia32_sttilecfg` from `amxtileintrin.h`. The later build reached 100% for `llama-bench`, but the exact final source changes have not been captured in this package.
+The initial CPU build succeeded. With CUDA toolkit 12.4 and GCC 13 as the CUDA host compiler, the CUDA build failed in `internal-ops.cu` with undefined `__builtin_ia32_ldtilecfg` and `__builtin_ia32_sttilecfg` from `amxtileintrin.h`. A later build reached 100% for `llama-bench`. The exact final source diff is missing, so the build outcome cannot yet be reproduced from this repository. See the [Coffee Lake research status](coffee-lake-research.md).
 
-Capture `nvcc --version`, `nvidia-smi`, the host compiler version and CMake configuration; verify compatibility against NVIDIA's documentation and upstream llama.cpp changes. If changing the host compiler, configure a fresh CUDA build directory or clear the CMake cache deliberately. Do not assume the driver version alone fixes compilation.
+Capture `nvcc --version`, `nvidia-smi`, the host compiler version, the CMake configuration, and `git status --short` and `git diff` in the runtime checkout. Use `nvcc` to identify the installed toolkit. Check the CUDA release’s supported Linux distribution and host compiler before changing the toolchain. Configure a fresh CUDA build directory when switching compilers so CMake detects the new settings. [NVIDIA CUDA 12.4 Linux installation guide](https://docs.nvidia.com/cuda/archive/12.4.1/cuda-installation-guide-linux/)
 
-After resolving the build issue, retry from the llama.cpp checkout:
+In a dedicated checkout, the experimental build entry point builds both the CPU and CUDA runtimes with CUDA architecture 75 for the latter.
+
+```bash
+python3 kit.py build --machine coffee-lake \
+    --revision 6e57182938fdf4a0a201d12efadef3534b8bed4d --jobs 4
+```
+
+After resolving a CUDA build failure, retry from the llama.cpp checkout using its configured build directory. The CPU build and cached weights can be reused.
 
 ```bash
 set -o pipefail
@@ -12,4 +19,11 @@ cmake --build build-cuda --target llama-server llama-bench -j 4 2>&1 | tee build
 ./build-cuda/bin/llama-server --list-devices
 ```
 
-Check for an actual CUDA device before attempting hybrid inference. A successful compile is not evidence of a successful GPU inference run. The hybrid profile and optional expert-cache settings remain experimental. If memory is exhausted, reduce context or fall back to the CPU profile. No automatic upstream source patch is included.
+Once the server lists the CUDA device, the existing CLI can be used for a matched experimental comparison from the kit root. These commands can download weights unless you supply the same local GGUF to both with `--model`.
+
+```bash
+python3 kit.py bench --profile coffee-lake-cpu --quant Q2_K --threads 6
+python3 kit.py bench --profile coffee-lake-hybrid --quant Q2_K --threads 6
+```
+
+Check the server log for actual GPU placement and confirm that a request completes. If the runtime runs out of memory, reduce context or use the CPU profile. See the [Alder Lake baseline procedure](../README.md#benchmark-the-alder-lake-baseline) for instructions on inspecting samples and comparing runs.
