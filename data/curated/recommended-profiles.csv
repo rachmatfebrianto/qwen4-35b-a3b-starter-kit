@@ -1,0 +1,4 @@
+preset,quant,threads,context_tokens,cache_mib,cpu_share,static_blocks,short_requests,short_median_decode_tok_s,diverse_requests,diverse_median_decode_tok_s,quality_cases,semantic_success,strict_success
+coffee-general,Q2_K,6,32768,3072,0.0,0,10,55.108716,20,42.139729,72,66,54
+coffee-performance,Q2_K,6,32768,3072,0.0,1,10,55.78922,20,41.756121,72,66,54
+coffee-higher-precision,Q4_K_M,6,32768,3072,0.0,1,10,42.906964,20,35.277182,72,67,60

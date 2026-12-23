@@ -1,19 +1,62 @@
-# Local builds, model weights and caches
+# Local runtimes, builds, caches and model weights
 /llama.cpp/
 /models/
-*.gguf
+/build/
+/build-*/
+/dist/
 /.cache/
+CMakeFiles/
+CMakeCache.txt
+*.gguf
+*.safetensors
+*.onnx
+*.pt
+*.pth
+*.bin
 
-# Host-specific benchmark artifacts (may contain local paths and hardware details)
+# Raw benchmark artifacts and host diagnostics
 /results/
+/telemetry/
+/mixed-workload-results/
+/mixed-results/
+/mixed-static-results/
+/long-context-results/
+/quality-results/
+/quality-v2-results/
+/quality-v2-recovery-results/
+/diagnostics/
+/logs/
 *.log
 /comparison*.csv
 
-# Python and editor artifacts
+# Keep reviewed public datasets under data/curated.
+/data/*
+!/data/curated/
+
+# Python environments and caches
 __pycache__/
 *.py[cod]
 .venv/
+venv/
+.pytest_cache/
+*.egg-info/
+
+# Backups and editor artifacts
 *.bak
 *.bak.*
+*.orig
 *.tmp
+*~
 .DS_Store
+
+# Local credentials and secret configuration
+.env
+.env.*
+!.env.example
+credentials*.json
+secrets.json
+/secrets/
+*.pem
+*.key
+*.p12
+*.pfx

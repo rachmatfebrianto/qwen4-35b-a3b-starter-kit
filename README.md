@@ -1,135 +1,117 @@
 # Qwen4-35B-A3B local inference starter kit
 
-A small, standard-library Python toolkit for reproducing the Alder Lake CPU-only inference experiment by Rachmat Febrianto at [jarcode.com](https://jarcode.com/). Build llama.cpp, launch a local inference server, collect repeated measurements, and export comparable results.
+This repository uses Qwen4-35B-A3B as a single-model pilot for studying local LLM inference with llama.cpp. The Python scripts build the runtime, start a local server, collect repeated performance measurements and export comparable summaries. Rachmat Febrianto will publish the **LLM Inference Engineering** series on his website. [Rachmat Febrianto](https://rachmat.jarcode.workers.dev/)
 
-This release packages the port-lifecycle fixes from v1.1 and the sequential benchmark runner. No model weights, compiled binaries, personal logs, or benchmark results are included.
+- [v1.2.0 — Alder Lake](https://github.com/rachmatfebrianto/qwen4-35b-a3b-starter-kit/tree/v1.2.0) is the validated CPU-only baseline.
+- v1.3.0 — Coffee Lake adds CUDA hybrid inference on Linux with three opt-in serving presets. Release validation covered a clean CPU build on Alder Lake, a clean CUDA build on Coffee Lake, and bounded inference on both systems. [Coffee Lake configuration](docs/coffee-lake-integration.md) · [Historical research](docs/coffee-lake-research.md) · [Curated datasets](data/curated/README.md)
 
-## 1. Requirements
+## Install and build
 
-- Linux (the original experiment used Ubuntu on an Intel Alder Lake laptop with 32 GB RAM); Python 3.10+, Git, CMake and a C/C++ compiler.
-- Fast local storage and internet access for the initial setup. Allow at least 45 GB free for one quantization or 80 GB for both plus builds; check actual repository sizes and local capacity.
-- CUDA is optional. The Coffee Lake hybrid profile targets a Turing GPU (RTX 2070, 8 GB); it is experimental and is not required to reproduce the CPU article.
+Linux is the supported environment for running and testing the kit. Use Ubuntu or a compatible Linux environment with Python 3.10+, Git, CMake and a C/C++ compiler. The baseline machine had 32 GB of RAM. On a fast local disk, budget roughly 45 GB free for one quantization or 80 GB for both and the builds. Check the current model sizes and available space before starting. The scripts use the Python standard library.
 
 ```bash
 sudo apt update
-sudo apt install -y git cmake build-essential libcurl4-openssl-dev python3 tmux
+sudo apt install -y git cmake build-essential libcurl4-openssl-dev python3 curl tmux
+python3 --version
 free -h
 lscpu
 df -h .
 ```
 
-No pip packages are required. The kit does not automatically install drivers, modify swap, or change power settings.
+Check out v1.3.0 from a fresh clone. Substitute `v1.2.0` to reproduce the original Alder Lake release.
 
-## 2. Build the CPU runtime
+```bash
+git clone --branch v1.3.0 https://github.com/rachmatfebrianto/qwen4-35b-a3b-starter-kit.git
+cd qwen4-35b-a3b-starter-kit
+```
 
-From the extracted kit or repository directory:
+Run commands from the repository root. Build the exact llama.cpp revision recorded in the Alder Lake benchmark CSV.
 
 ```bash
 python3 kit.py build --machine alder-lake \
     --revision 6e57182938fdf4a0a201d12efadef3534b8bed4d --jobs 4
 ```
 
-This is the exact llama.cpp revision recorded in the completed Alder Lake benchmark CSV. The build clones upstream if necessary, checks out the revision and compiles a native CPU build. An existing clone is not automatically fetched; fetch the requested revision if missing. Build flags and model architecture support can change in newer revisions. `--jobs` controls build parallelism, not inference threads.
+The kit clones llama.cpp into `llama.cpp/` when needed and creates the CPU runtime under `llama.cpp/build-cpu/`. It checks out the requested revision in that clone. If the clone already exists and lacks the revision, fetch it before retrying. `--jobs` sets build parallelism. `--threads` on `serve` or `bench` controls generation threads.
 
-## 3. First benchmark
+For Coffee Lake hybrid inference, build the pinned CUDA runtime and start with the `coffee-general` preset on the tested RTX 2070. [CUDA build instructions](docs/cuda-notes.md) · [Presets, overrides and GPU safeguards](docs/coffee-lake-integration.md)
+
+## Benchmark the Alder Lake baseline
+
+Start with Q2_K at four generation threads and a 4,096-token context.
 
 ```bash
 python3 kit.py bench --profile alder-lake-cpu \
     --quant Q2_K --threads 4 --context 4096 --port 0 --repeats 3
 ```
 
-The first invocation can download the GGUF model from `ggml-org/Qwen4-35B-A3B-GGUF`. Subsequent runs reuse the local cache. On the original system the model files were under `~/.cache/huggingface/hub/models--ggml-org--Qwen4-35B-A3B-GGUF/`; cache location depends on runtime configuration. You can supply `--model /absolute/path/to/model.gguf` instead. For a split GGUF, use the first shard and retain all shards in the same directory. Local imports are labeled `custom` in the comparison CSV, so keep track of their exact quantization independently.
+The first run can download the requested quantization from the [GGUF model repository](https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF). Later runs can reuse the runtime’s Hugging Face cache. To use an existing file, add `--model /absolute/path/to/model.gguf`. For a split GGUF, pass the first shard and keep all shards in the same directory. The exporter labels local files as `custom`, so record the actual quantization separately.
 
-Benchmarks select a free localhost port automatically by default. An explicit occupied port is rejected, rather than terminating an unrelated process. There is a small race between selecting the port and starting the server.
-
-## 4. Reproduce the benchmark matrix
-
-Run on AC power with minimal background activity and consistent OS power settings. Start with Q2_K; Q4_K_M can cause significant memory pressure on 32 GB machines. Monitor `vmstat 2`, `free -h`, and temperatures in another terminal. Stop if there is sustained swapping, excessive heat, or other instability.
+The measured CPU configuration used twelve batch threads, one inference slot, mmap and lazy loading, CPU placement of matching per-layer embeddings, Q8_0 KV cache, Flash Attention and no multimodal projector. The thread sweep changes generation threads while keeping batch threads fixed.
 
 ```bash
-# Nine configurations: six thread counts at 4K, plus 8K/16K/32K at 4 threads.
+# Six Q2_K thread counts at 4K, then 8K, 16K and 32K at four threads.
 bash benchmark-alder-lake.sh q2
 
-# Six additional Q4_K_M configurations at 4K.
+# Six Q4_K_M thread counts at 4K.
 bash benchmark-alder-lake.sh q4
 
-# Or run all 15 configurations from scratch.
+# Run all 15 configurations in sequence.
 bash benchmark-alder-lake.sh all
 ```
 
-Each run has one warm-up request, three short-prompt requests and three long-prompt requests, generating 128 tokens per measured request. In the article, these prompts contained 333 and 1,813 tokens. The context sweep allocates larger capacity; it does not fill the context with 32K input tokens. The full matrix measures 90 requests, excluding warm-ups. Cooldown defaults to 30 seconds (`COOLDOWN_SECONDS=60` to change it). The script continues after ordinary benchmark failures, records success/failure totals, exports the comparison CSV, and exits nonzero if a benchmark or export failed. Rerunning a mode creates additional result directories; it does not deduplicate or automatically resume individual runs.
+The sweep uses 2, 4, 6, 8, 12 and 16 generation threads. Each configuration runs a warmup followed by three short and three long requests, with 128 generated tokens per measured request. The Alder Lake run recorded 333 and 1,813 prompt tokens. The matrix therefore measures 90 requests, excluding warmups. An allocated context is separate from processing actual long prompts. The Coffee Lake long-input benchmark remains a separate research driver.
 
-For SSH, keep the job in tmux:
+Run on AC power with consistent power settings and minimal background activity. Monitor memory, swap and I/O with `free -h` and `vmstat 2` in another terminal. Q4_K_M can put 32 GB systems under substantial memory pressure. The runner waits 30 seconds between configurations by default. Set `COOLDOWN_SECONDS=60 bash benchmark-alder-lake.sh q2` to change the wait. Ordinary benchmark failures are logged while the matrix continues. The script exits nonzero if any benchmark or the CSV export fails.
 
-```bash
-tmux new-session -s qwen-benchmark
-# Inside tmux:
-bash benchmark-alder-lake.sh q2
-```
+For SSH runs, start `tmux new-session -s qwen-benchmark` before launching the matrix. Detach with Ctrl+B then D and reconnect with `tmux attach -t qwen-benchmark`. Check the saved log and execution summary if the session has exited.
 
-Detach with Ctrl+B then D; reconnect with `tmux attach -t qwen-benchmark`. A session can disappear when its command exits. Check the persisted logs and exit summary rather than assuming failure.
-
-## 5. Serve the model
+## Serve locally
 
 ```bash
 python3 kit.py serve --profile alder-lake-cpu \
     --quant Q2_K --threads 4 --context 4096 --port 8080
 ```
 
-Open <http://127.0.0.1:8080> or call the OpenAI-compatible API at `/v1`. The server binds to localhost and has no configured API key; use an SSH tunnel for remote access rather than exposing it directly. Stop with Ctrl+C.
+Open <http://127.0.0.1:8080> or query the [OpenAI-compatible API](https://github.com/ggml-org/llama.cpp/tree/6e57182938fdf4a0a201d12efadef3534b8bed4d/tools/server). Run `curl http://127.0.0.1:8080/v1/models` from another terminal and use the returned model ID with `/v1/chat/completions`. The server binds to localhost without an API key. Use an SSH tunnel for remote access. Stop the server with Ctrl+C.
+
+## Review and reproduce results
 
 ```bash
-curl http://127.0.0.1:8080/v1/models
-```
-
-Use the model ID returned by this endpoint when calling `/v1/chat/completions`.
-
-The original measured CPU configuration uses four generation threads, twelve batch threads, one inference slot, mmap, lazy loading, CPU placement of matching per-layer embeddings, Q8_0 KV cache, Flash Attention and no multimodal projector. The tested quantizations are Q2_K and Q4_K_M. No GPU is used by the CPU profile.
-
-## 6. Results and logs
-
-Each benchmark creates a UTC timestamped directory under `results/` with `metadata.json`, `server.log`, raw completion JSON, `samples.csv`, `summary.json` and GPU diagnostic snapshots where available. `metadata.json` records the exact command, runtime revision, hardware, selected port and completion status. Failed or interrupted runs retain partial results. Peak RSS is cumulative since startup; system memory samples and GPU snapshots are collected after individual requests. Filesystem cache is not cleared between runs.
-
-```bash
-ls -lht benchmark-alder-lake-*.log
+ls -lt benchmark-alder-lake-*.log
 find results -name server.log | sort
 python3 compare.py results --output comparison-alder-lake.csv
 ```
 
-The exporter includes only completed runs and does not silently average unlike configurations. It exports median prefill/decode throughput and sample count. Use `samples.csv` for request latency and memory. For fair comparisons, hold the model files, runtime revision, parameters and hardware environment constant. The default Hugging Face lookup does not pin model weights; preserve the exact model revision and checksums separately if strict reproducibility is required. Benchmark timings do not measure answer quality.
+Each run writes a UTC-stamped directory under `results/` with `metadata.json`, `server.log`, raw responses, `samples.csv`, `summary.json` and diagnostic snapshots. Failed and interrupted runs can retain partial files. The exporter includes only completed runs and writes a separate row per workload per run, with median prefill and decode throughput and sample count. Reruns append results, so pass specific run directories to `compare.py` when exporting a fresh comparison from a populated tree.
 
-The logs may contain hostnames, paths, machine details and model responses. Review before sharing. `.gitignore` excludes generated results by default.
+Record the GGUF revision and checksums of every shard, the runtime revision and local diff status, toolchain and build flags, host settings, prompt and generation settings, and the run IDs used in the export. The default Hugging Face lookup can change over time. Peak RSS is cumulative since server startup, while RAM and swap samples and GPU snapshots are taken after requests. Filesystem cache carries over between runs. Evaluate answer quality separately from timings.
 
-## 7. Optional Coffee Lake / CUDA profile
+Keep raw artifacts local. Use [docs/coffee-lake-research.md](docs/coffee-lake-research.md#sharing-research-data) for the curated dataset convention.
 
-Install a compatible NVIDIA driver, CUDA development toolkit and host compiler for your Linux distribution. Verify `nvidia-smi` and `nvcc --version` first. See the [CUDA installation guide](https://docs.nvidia.com/cuda/cuda-installation-guide-linux/). The kit targets CUDA architecture 75; adapt it for other GPUs.
+## Troubleshooting
 
-```bash
-python3 kit.py build --machine coffee-lake \
-    --revision 6e57182938fdf4a0a201d12efadef3534b8bed4d --jobs 4
-./llama.cpp/build-cuda/bin/llama-server --list-devices
-python3 kit.py bench --profile coffee-lake-cpu --quant Q2_K
-python3 kit.py bench --profile coffee-lake-hybrid --quant Q2_K
-```
+| Symptom | Check |
+| --- | --- |
+| Missing `llama-server` | Build the runtime for the selected profile and check its build directory. |
+| Local port is busy | Benchmarks default to `--port 0` and reject an occupied fixed port. Serving defaults to 8080. Choose another port or use `--port 0` to allocate one automatically. Automatic allocation has a small race before server startup. |
+| Server exits early or exceeds readiness timeout | Check `server.log` and `metadata.json` for the command, error and status. Verify the model path, shard set, RAM and available disk space. |
+| Heavy swap or stalled loading | Check `vmstat 2` for swap and I/O activity. Try Q2_K or a smaller context before attempting heavier configurations. |
+| CUDA compiler errors or missing GPU device | Follow the [Coffee Lake CUDA build notes](docs/cuda-notes.md). |
 
-The original Coffee Lake build encountered GCC 13 AMX intrinsic errors while compiling `ggml-cuda/internal-ops.cu` with CUDA 12.4. A later build reached 100%, but the exact final source diff was not captured for this release. If you encounter the same error, investigate the CUDA/host-compiler pairing and upstream changes rather than applying an unverified patch automatically. See `docs/cuda-notes.md`. The CPU build and model downloads do not need to be repeated to retry CUDA compilation. CUDA inference benchmarks are not yet validated on Coffee Lake; the profile is experimental.
+## Regression checks
 
-## 8. Upgrade and test
-
-For an existing kit installation, back up `kit.py` and replace the scripts and documentation from this package without deleting `llama.cpp/` or `results/`. Existing model caches are unaffected. Unlike the minimal hotfix used during the article experiment, this release rejects an explicitly occupied fixed port; `--port 0` provides the same automatic allocation used in the measured runs.
+Run on Linux without building llama.cpp or loading a model. GitHub Actions runs the regression suite on Ubuntu with Python 3.10 and 3.12. On native Windows, the existing `test_active_listener_is_rejected` regression failed because the `SO_REUSEADDR` probe could reuse an occupied listener port. The test passed on Linux.
 
 ```bash
 python3 -m unittest -v test_kit.py
-python3 -m py_compile kit.py compare.py
+python3 -m py_compile kit.py coffee_runtime.py gpu_resources.py compare.py test_kit.py research/curate.py
+python3 kit.py --help
+python3 kit.py build --help
+python3 kit.py bench --help
+python3 kit.py serve --help
+python3 compare.py --help
 bash -n benchmark-alder-lake.sh
 ```
 
-The tests exercise actual localhost sockets and child-process cleanup, plus comparison filtering. They do not download the model or run a full inference workload.
-
-## References
-
-- [llama.cpp](https://github.com/ggml-org/llama.cpp)
-- [Model repository](https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF)
-- [llama-server documentation](https://github.com/ggml-org/llama.cpp/tree/master/tools/server)
-
-Upstream projects and model weights have their own licenses and terms. This package contains the original experiment wrapper scripts, not upstream source or weights. A redistribution license for the wrapper should be selected by the repository owner before public release.
+See the [changelog](CHANGELOG.md) for release history. Repository scripts currently have no explicit redistribution license. Upstream llama.cpp, model weights and any curated datasets have their own terms.

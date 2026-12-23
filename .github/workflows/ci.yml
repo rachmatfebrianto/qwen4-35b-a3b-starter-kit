@@ -1,0 +1,33 @@
+name: Regression checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        python-version: ['3.10', '3.12']
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Run regression tests
+        run: python -m unittest -v test_kit.py
+      - name: Check syntax and command help
+        run: |
+          python -m py_compile kit.py compare.py test_kit.py
+          python kit.py --help
+          python kit.py build --help
+          python kit.py bench --help
+          python kit.py serve --help
+          python compare.py --help
+          bash -n benchmark-alder-lake.sh

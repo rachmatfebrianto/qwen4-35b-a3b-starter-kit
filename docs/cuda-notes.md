@@ -1,15 +1,23 @@
 # Coffee Lake CUDA build notes
 
-The original laptop reported RTX 2070 (8 GiB VRAM), CUDA toolkit 12.4 and GCC 13 as the CUDA host compiler. The driver-reported CUDA version is not the same as the installed toolkit version. The initial CPU build succeeded; CUDA compilation then failed inside `internal-ops.cu` with undefined `__builtin_ia32_ldtilecfg` and `__builtin_ia32_sttilecfg` from `amxtileintrin.h`. The later build reached 100% for `llama-bench`, but the exact final source changes have not been captured in this package.
+The original CUDA 12.4 / GCC 13 attempt failed on AMX intrinsics in `internal-ops.cu`. The captured working Coffee Lake checkout is based on llama.cpp `6e57182938fdf4a0a201d12efadef3534b8bed4d`. Its source diff changes the x86 include from `<immintrin.h>` to `<emmintrin.h>`.
 
-Capture `nvcc --version`, `nvidia-smi`, the host compiler version and CMake configuration; verify compatibility against NVIDIA's documentation and upstream llama.cpp changes. If changing the host compiler, configure a fresh CUDA build directory or clear the CMake cache deliberately. Do not assume the driver version alone fixes compilation.
+The clean release-validation build used Ubuntu 26.04.1 LTS, CUDA 12.4.131, CMake 4.2.3, GNU 13.4.0 as the explicit CUDA host compiler, and NVIDIA driver 620.73.04 on the RTX 2070. The system CPU compiler was GNU 15.2.0. NVIDIA lists GCC versions through 13.2 for CUDA 12.4 Update 1 on qualified Linux distributions. The tested host and toolchain are an observed working combination for this release. [NVIDIA CUDA 12.4 Linux installation guide](https://docs.nvidia.com/cuda/archive/12.4.1/cuda-installation-guide-linux/)
 
-After resolving the build issue, retry from the llama.cpp checkout:
+From a dedicated kit checkout, opt in to the revision-specific patch and both native Release builds. The CUDA build targets architecture 75.
 
 ```bash
-set -o pipefail
-cmake --build build-cuda --target llama-server llama-bench -j 4 2>&1 | tee build-cuda-retry.log
-./build-cuda/bin/llama-server --list-devices
+CUDACXX=/usr/bin/nvcc CUDAHOSTCXX=/usr/bin/g++-13 \
+    python3 kit.py build --machine coffee-lake --cuda-compat \
+    --revision 6e57182938fdf4a0a201d12efadef3534b8bed4d --jobs 4
 ```
 
-Check for an actual CUDA device before attempting hybrid inference. A successful compile is not evidence of a successful GPU inference run. The hybrid profile and optional expert-cache settings remain experimental. If memory is exhausted, reduce context or fall back to the CPU profile. No automatic upstream source patch is included.
+For a fresh runtime clone, `--cuda-compat` selects the pinned revision. An existing runtime checkout must already be at that exact HEAD. The kit checks the target's Git index and full source blob before applying the patch, detects the exact patched blob on a repeat run, and rejects unexpected target content or revisions. The patch is a working-tree change in the nested runtime. The normal build path and Alder Lake CPU-only build do not apply it.
+
+Capture `nvcc --version`, `nvidia-smi`, the compiler version, CMake settings, and nested runtime Git status. Use a fresh CUDA build directory when switching toolchains. Check devices without loading a model.
+
+```bash
+./llama.cpp/build-cuda/bin/llama-server --list-devices
+```
+
+Release validation verified the patched source blob and built the CUDA binaries from a clean checkout. All three presets passed bounded inference on the RTX 2070. Follow the [serving and benchmarking guide](coffee-lake-integration.md) for preset settings, memory checks and benchmark limits.
