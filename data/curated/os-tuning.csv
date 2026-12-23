@@ -1,0 +1,17 @@
+backend,quant,threads,context_tokens,cache_mib,cpu_share,static_blocks,workload,os_case,swappiness,governor,runs,requests,median_prefill_tok_s,median_decode_tok_s,median_wall_seconds,p95_wall_seconds
+hybrid,Q2_K,6,32768,3072,0.0,0,long,A,60,powersave,2,10,339.336685,44.29367,8.213,14.866
+hybrid,Q2_K,6,32768,3072,0.0,0,long,B,10,powersave,2,10,338.952255,44.065884,8.2375,14.789
+hybrid,Q2_K,6,32768,3072,0.0,0,long,C,60,performance,2,10,338.204647,44.053956,8.2175,14.535
+hybrid,Q2_K,6,32768,3072,0.0,0,long,D,10,performance,2,10,338.874796,44.173264,8.218,14.94
+hybrid,Q2_K,6,32768,3072,0.0,0,short,A,60,powersave,2,10,287.991571,55.447535,3.45,18.427
+hybrid,Q2_K,6,32768,3072,0.0,0,short,B,10,powersave,2,10,289.366195,55.221668,3.4485,20.732
+hybrid,Q2_K,6,32768,3072,0.0,0,short,C,60,performance,2,10,288.091059,55.044592,3.4605,17.761
+hybrid,Q2_K,6,32768,3072,0.0,0,short,D,10,performance,2,10,288.274103,55.187761,3.4515,14.937
+hybrid,Q4_K_M,6,32768,3072,0.0,0,long,A,60,powersave,2,10,264.718162,37.07095,10.247,16.422
+hybrid,Q4_K_M,6,32768,3072,0.0,0,long,B,10,powersave,2,10,263.398612,37.092659,10.281,16.387
+hybrid,Q4_K_M,6,32768,3072,0.0,0,long,C,60,performance,2,10,265.355065,37.017481,10.2345,16.197
+hybrid,Q4_K_M,6,32768,3072,0.0,0,long,D,10,performance,2,10,265.099079,36.995052,10.262,15.756
+hybrid,Q4_K_M,6,32768,3072,0.0,0,short,A,60,powersave,2,10,228.829228,42.031397,4.51,30.406
+hybrid,Q4_K_M,6,32768,3072,0.0,0,short,B,10,powersave,2,10,227.419271,42.011662,4.4835,31.522
+hybrid,Q4_K_M,6,32768,3072,0.0,0,short,C,60,performance,2,10,224.424572,41.96398,4.5,27.541
+hybrid,Q4_K_M,6,32768,3072,0.0,0,short,D,10,performance,2,10,228.668679,41.991446,4.488,26.035

@@ -1,29 +1,23 @@
 # Coffee Lake CUDA build notes
 
-The initial CPU build succeeded. With CUDA toolkit 12.4 and GCC 13 as the CUDA host compiler, the CUDA build failed in `internal-ops.cu` with undefined `__builtin_ia32_ldtilecfg` and `__builtin_ia32_sttilecfg` from `amxtileintrin.h`. A later build reached 100% for `llama-bench`. The local Coffee Lake research subsequently compiled a CUDA-enabled runtime and validated hybrid inference. The final source diff and a reproducible build recipe are still pending integration into this repository. See the [Coffee Lake research status](coffee-lake-research.md).
+The original CUDA 12.4 / GCC 13 attempt failed on AMX intrinsics in `internal-ops.cu`. The captured working Coffee Lake checkout is based on llama.cpp `6e57182938fdf4a0a201d12efadef3534b8bed4d`. Its source diff changes the x86 include from `<immintrin.h>` to `<emmintrin.h>`.
 
-Capture `nvcc --version`, `nvidia-smi`, the host compiler version, the CMake configuration, and `git status --short` and `git diff` in the runtime checkout. Use `nvcc` to identify the installed toolkit. Check the CUDA release’s supported Linux distribution and host compiler before changing the toolchain. Configure a fresh CUDA build directory when switching compilers so CMake detects the new settings. [NVIDIA CUDA 12.4 Linux installation guide](https://docs.nvidia.com/cuda/archive/12.4.1/cuda-installation-guide-linux/)
+The clean release-validation build used Ubuntu 26.04.1 LTS, CUDA 12.4.131, CMake 4.2.3, GNU 13.4.0 as the explicit CUDA host compiler, and NVIDIA driver 620.73.04 on the RTX 2070. The system CPU compiler was GNU 15.2.0. NVIDIA lists GCC versions through 13.2 for CUDA 12.4 Update 1 on qualified Linux distributions. The tested host and toolchain are an observed working combination for this release. [NVIDIA CUDA 12.4 Linux installation guide](https://docs.nvidia.com/cuda/archive/12.4.1/cuda-installation-guide-linux/)
 
-In a dedicated checkout, the existing starter-kit entry point builds both runtimes and targets CUDA architecture 75. Reproducing the validated local build requires the research build recipe.
+From a dedicated kit checkout, opt in to the revision-specific patch and both native Release builds. The CUDA build targets architecture 75.
 
 ```bash
-python3 kit.py build --machine coffee-lake \
+CUDACXX=/usr/bin/nvcc CUDAHOSTCXX=/usr/bin/g++-13 \
+    python3 kit.py build --machine coffee-lake --cuda-compat \
     --revision 6e57182938fdf4a0a201d12efadef3534b8bed4d --jobs 4
 ```
 
-After resolving a CUDA build failure, retry from the llama.cpp checkout using its configured build directory. The CPU build and cached weights can be reused.
+For a fresh runtime clone, `--cuda-compat` selects the pinned revision. An existing runtime checkout must already be at that exact HEAD. The kit checks the target's Git index and full source blob before applying the patch, detects the exact patched blob on a repeat run, and rejects unexpected target content or revisions. The patch is a working-tree change in the nested runtime. The normal build path and Alder Lake CPU-only build do not apply it.
+
+Capture `nvcc --version`, `nvidia-smi`, the compiler version, CMake settings, and nested runtime Git status. Use a fresh CUDA build directory when switching toolchains. Check devices without loading a model.
 
 ```bash
-set -o pipefail
-cmake --build build-cuda --target llama-server llama-bench -j 4 2>&1 | tee build-cuda-retry.log
-./build-cuda/bin/llama-server --list-devices
+./llama.cpp/build-cuda/bin/llama-server --list-devices
 ```
 
-Once the server lists the CUDA device, the existing CLI can exercise the starter profiles from the kit root. Reproducing the validated comparison requires the integrated implementation and benchmark procedure. These commands can download weights unless you supply the same local GGUF to both with `--model`.
-
-```bash
-python3 kit.py bench --profile coffee-lake-cpu --quant Q2_K --threads 6
-python3 kit.py bench --profile coffee-lake-hybrid --quant Q2_K --threads 6
-```
-
-Check the server log for actual GPU placement and confirm that a request completes. If the runtime runs out of memory, reduce context or use the CPU profile. See the [Alder Lake baseline procedure](../README.md#benchmark-the-alder-lake-baseline) for instructions on inspecting samples and comparing runs.
+Release validation verified the patched source blob and built the CUDA binaries from a clean checkout. All three presets passed bounded inference on the RTX 2070. Follow the [serving and benchmarking guide](coffee-lake-integration.md) for preset settings, memory checks and benchmark limits.

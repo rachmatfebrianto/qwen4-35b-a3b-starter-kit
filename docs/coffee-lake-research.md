@@ -1,46 +1,42 @@
-# Coffee Lake research for v1.3.0
+# Coffee Lake research and reproduction
 
-Coffee Lake uses the same Qwen4-35B-A3B pilot as the Alder Lake CPU baseline. The local research measures when a CPU/CUDA split helps on an 8 GB GPU and accounts for the costs in CPU work, memory and transfers.
+This Qwen4-35B-A3B pilot compares CPU-only and CPU/CUDA inference on two Ubuntu systems. The Coffee Lake research system is an MSI GL65 Leopard with an i7-9750H, 32 GB RAM and an RTX 2070 with 8 GB VRAM. The Alder Lake baseline is an i7-1270P with 32 GB RAM. Both used llama.cpp revision [`6e57182938fdf4a0a201d12efadef3534b8bed4d`](https://github.com/ggml-org/llama.cpp/commit/6e57182938fdf4a0a201d12efadef3534b8bed4d).
 
-| Component | Research configuration |
-| --- | --- |
-| Laptop | MSI GL65 Leopard |
-| CPU | Intel Core i7-9750H, 6 cores and 12 threads |
-| System memory | 32 GB RAM |
-| GPU | NVIDIA GeForce RTX 2070, 8 GB VRAM, CUDA architecture 75 |
-| OS | Ubuntu Linux |
-| llama.cpp base revision | [`6e57182938fdf4a0a201d12efadef3534b8bed4d`](https://github.com/ggml-org/llama.cpp/commit/6e57182938fdf4a0a201d12efadef3534b8bed4d) |
+Release validation covered clean Linux CPU and CUDA builds and bounded inference on Alder Lake and Coffee Lake. Those validation requests are tracked separately from the historical research below. See the [CUDA build notes](cuda-notes.md) and [Coffee Lake configuration](coffee-lake-integration.md) for the pinned patch, presets, overrides, GGUF layout checks, preflight and benchmark safeguards.
 
-## Completed local research
+## Performance evidence
 
-The Coffee Lake research environment successfully compiled CUDA-enabled llama.cpp and ran both CPU-only and CPU/CUDA hybrid inference. The following experiments were conducted on that system.
+- The historical record contains **2,099 requests**, excluding warmups and failed startups. The archive verifies 2,094 of these, including 1,791 performance requests (90 Alder Lake and 1,701 Coffee Lake), 15 quality smoke requests and 288 chat quality responses. A recovered, checksum-verified conversation transcript supports the other five manual chat diagnostics.
+- On the historical static-placement suite, Q2_K S1 (one static block, 3,072 MiB cache) reached a median **55.789 decode tokens/s** over ten repeated short requests. The Q2_K S0 M4 diverse sequence measured **42.140 decode tokens/s** over twenty requests. These are distinct workloads. They do not establish general production throughput or isolate the effect of placement.
+- The long-context performance matrix evaluated up to **30,720 input tokens**. This is separate from allocating a 32,768-token context and from the quality suite's synthetic retrieval test.
+- Small expert caches degraded observed throughput. Controlled Linux OS tuning showed negligible median decode improvement. First calls after starting or switching workloads could be disproportionately slow. Workload-aware warmup and mixed cases provide separate evidence. These observations do not establish direct cache residency or cache-miss causality.
+- A simultaneous inference server coincided with a CUDA allocation failure. The main chat quality run was interrupted at a sampled **85.06 °C**. Recovery finished 19 missing cases under different cooling conditions. Treat recovery as a distinct session when interpreting performance.
 
-- Thread scaling and quantization benchmarks, 32K context allocation, and performance stability investigation.
-- Dynamic MoE expert caching and optimization of the CPU share of MoE cache misses. This share controls how many misses the host computes once the GPU expert cache fills.
-- Linux memory, swap and I/O diagnostics, and controlled OS tuning.
-- Workload-aware warmup and mixed-workload benchmarking.
-- GGUF architecture and expert tensor inspection, and smoke tests for partial static GPU expert placement.
+The [curated data dictionary](../data/curated/README.md) links the derived datasets to their source cohorts and explains their columns and sample counts.
 
-## Public repository integration
+## Quality evaluation
 
-The public branch contains the existing `coffee-lake-cpu` and `coffee-lake-hybrid` starter profiles. Both default to six generation threads and twelve batch threads. The hybrid profile requests GPU layer offload with `-ngl 99` and uses `--cpu-moe`. The optional `--expert-cache` sets a GPU cache budget in MiB and a fixed CPU miss share of 0.9. The validated research implementation, build recipe and supporting evidence are pending integration. See the [CUDA build notes](cuda-notes.md) for the recorded compiler issue.
+Raw completion was useful for controlled performance requests. Its initial smoke did not serve the assistant-quality protocol, which used `/v1/chat/completions` with the model chat template, temperature zero, fixed seed, case-specific output budgets and archived expected results. The quality corpus contains 72 cases per profile across four profiles. The original run contributed 269 responses, and a cooled recovery session contributed 19 distinct profile/case pairs.
 
-## Remaining validation
+| Metric | Observed score |
+| --- | ---: |
+| Reasoning | 40/40 |
+| Instruction following | 40/40 |
+| JSON semantic / strict | 40/40 / 6/40 |
+| Synthetic retrieval | 48/48 |
+| Python function / original assertions / strict format | 40/40 / 112/112 / 36/40 |
+| SQL recorded / independently reproduced | 40/40 / 40/40 |
+| Systems rubric points / fully satisfied cases | 134/160 / 18/40 |
+| S0/S1 exact final-answer and reasoning-string equality | 144/144 pairs |
 
-| Work | Completion criteria |
-| --- | --- |
-| Full static and dynamic expert placement benchmark | Compare CPU expert residency, dynamic caching and partial static placement under a comparable VRAM budget. Record actual placement, headroom, and cache and transfer metrics where available. |
-| Final mixed-workload validation | Document request ordering, warmup and prompt and generation budgets. Repeat the workload and report prefill, decode and latency by request class. |
-| Actual long-context validation | Record the prompt tokens processed and space reserved for generation. Confirm whether the input was truncated and the run completed. The completed 32K test exercised context allocation. |
-| Model output quality evaluation | Use versioned prompts and reference answers or a rubric. Record sampling parameters and compare quality across quantizations and placement modes independently of speed. |
+The synthetic retrieval matrix crosses four target lengths (4,096, 8,192, 16,384 and 30,720) with three insertion positions (beginning, middle and end) across the four profiles. Profile equality is exact string equality in the sampled dataset, including recovery. It does not imply equivalence across templates, seeds or other tasks.
 
-## Evidence required for integration
+Python scores use the independent 01D blinded evaluation and unchanged assertions. The initial isolation preflight stopped before executing an answer. Later isolated runs passed all archived checks. Markdown fences and extra demonstration code counted separately as formatting failures. The recovered SQL grading record agrees with a new isolated read-only SQLite run on the exact prompt-defined six-row fixture. The historical executor's configuration is unavailable. Systems grades retain original subjective four-criterion judgments. Q2_K scored 33/40 per placement with 4/10 completely satisfied, and Q4_K_M scored 34/40 with 5/10 completely satisfied.
 
-1. Record the upstream revision, driver, CUDA toolkit, host compiler, build flags and any exact local source diff needed for a clean build.
-2. Integrate the validated Coffee Lake implementation and document the benchmark protocol. Review evidence with attributable run IDs, model shard checksums and the settings needed to compare CPU, hybrid and cache configurations.
-3. Complete the remaining validation and test release-candidate reproducibility from a clean Linux checkout. Keep the Alder Lake reproduction path available.
-4. Review public artifacts and redistribution terms before publishing results or preparing the v1.3.0 release.
+The custom **semantic task success** metric allows normalized JSON and Python format corrections, requires functional correctness, and counts a systems response only if all four criteria pass. **Strict task success** also requires strict JSON and Python formatting. Q2_K scored 66/72 semantic and 54/72 strict per placement. Q4_K_M scored 67/72 and 60/72 per placement. These describe the archived tasks. They do not measure general intelligence.
 
-## Sharing research data
+## Tooling and release boundaries
 
-Store raw runs and diagnostics in the ignored output directories. Put reviewed data under `data/curated/` with its provenance, benchmark revision, units and any redistribution terms. Remove private prompts and responses, hostnames, local paths and credentials before sharing. The repository currently contains no Coffee Lake benchmark dataset.
+The starter kit contains the reusable runtime and benchmark lifecycle. The standard-library [curation script](../research/curate.py) derives aggregates from preserved evidence without inference. Model-specific mixed, static, long-context, chat and thermal recovery drivers and the historical OS-tuning scripts stay in the separate research workspace. Independent quality graders and their private packet mappings also stay outside Git.
+
+Keep raw archives, prompts, answers, diagnostics and original grading notes private. The twelve curated datasets contain the aggregate results used in this release.

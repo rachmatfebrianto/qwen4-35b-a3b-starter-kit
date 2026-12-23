@@ -18,6 +18,12 @@ CMakeCache.txt
 /results/
 /telemetry/
 /mixed-workload-results/
+/mixed-results/
+/mixed-static-results/
+/long-context-results/
+/quality-results/
+/quality-v2-results/
+/quality-v2-recovery-results/
 /diagnostics/
 /logs/
 *.log

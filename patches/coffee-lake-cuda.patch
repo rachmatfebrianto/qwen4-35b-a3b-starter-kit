@@ -1,0 +1,13 @@
+diff --git a/ggml/src/ggml-cuda/internal-ops.cu b/ggml/src/ggml-cuda/internal-ops.cu
+index 62ac0ce14e6d622dbc5ea816027dbe1f172b2fa2..be1b97f2ba2fcb7b3ef3219d2fbecda87e0f8e35 100644
+--- a/ggml/src/ggml-cuda/internal-ops.cu
++++ b/ggml/src/ggml-cuda/internal-ops.cu
+@@ -8,7 +8,7 @@
+ #include <thread>
+ 
+ #if defined(__x86_64__) || defined(_M_X64)
+-#include <immintrin.h>
++#include <emmintrin.h>
+ #elif defined(_M_ARM64)
+ #include <intrin.h>
+ #endif

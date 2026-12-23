@@ -1,11 +1,13 @@
 # Changelog
 
-## Unreleased
+## 1.3.0 — Coffee Lake
 
-- Record locally validated Coffee Lake research and the remaining integration and release criteria for v1.3.0.
-- Clarify Alder Lake reproduction, benchmarking and troubleshooting.
-- Ignore raw research artifacts and define a location for reviewed public datasets.
-- Add Linux CI for regression tests, syntax checks and CLI help. Document the native Windows occupied-port regression.
+- Add Linux CUDA hybrid inference with an opt-in compatibility patch for the pinned llama.cpp revision and three Coffee Lake presets with explicit CLI overrides.
+- Add dynamic expert-cache sizing, expert CPU-share configuration and architecture-checked static GPU expert placement.
+- Add workload-specific warmup, GPU memory preflight and request-boundary thermal and VRAM guards.
+- Preserve numbered split-GGUF paths through Hugging Face cache symlinks and accept fractional NVIDIA temperature readings.
+- Add twelve reproducible curated datasets, the curation script and the historical quality methodology.
+- Validate clean CPU and CUDA builds and bounded inference on Alder Lake and Coffee Lake. Retain the Alder Lake baseline and document the native Windows occupied-port limitation.
 
 ## 1.2.0
 
