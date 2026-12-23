@@ -2,8 +2,8 @@
 
 This repository uses Qwen4-35B-A3B as a single-model pilot for studying local LLM inference with llama.cpp. The Python scripts build the runtime, start a local server, collect repeated performance measurements and export comparable summaries. Rachmat Febrianto will publish the **LLM Inference Engineering** series on his website. [Rachmat Febrianto](https://rachmat.jarcode.workers.dev/)
 
-- [v1.2.0 — Alder Lake](https://github.com/rachmatfebrianto/qwen4-35b-a3b-starter-kit/tree/v1.2.0) is the validated CPU-only baseline.
-- v1.3.0 — Coffee Lake adds CUDA hybrid inference on Linux with three opt-in serving presets. Release validation covered a clean CPU build on Alder Lake, a clean CUDA build on Coffee Lake, and bounded inference on both systems. [Coffee Lake configuration](docs/coffee-lake-integration.md) · [Historical research](docs/coffee-lake-research.md) · [Curated datasets](data/curated/README.md)
+- [v1.2.0, Alder Lake](https://github.com/rachmatfebrianto/qwen4-35b-a3b-starter-kit/tree/v1.2.0) is the validated CPU-only baseline.
+- v1.3.0, the Coffee Lake release, adds CUDA hybrid inference on Linux with three opt-in serving presets. Release validation covered a clean CPU build on Alder Lake, a clean CUDA build on Coffee Lake, and bounded inference on both systems. [Coffee Lake configuration](docs/coffee-lake-integration.md) · [Historical research](docs/coffee-lake-research.md) · [Curated datasets](data/curated/README.md)
 
 ## Install and build
 

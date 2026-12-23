@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.3.0 — Coffee Lake
+## 1.3.0, Coffee Lake
 
 - Add Linux CUDA hybrid inference with an opt-in compatibility patch for the pinned llama.cpp revision and three Coffee Lake presets with explicit CLI overrides.
 - Add dynamic expert-cache sizing, expert CPU-share configuration and architecture-checked static GPU expert placement.
